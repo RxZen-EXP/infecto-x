@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apocalypse Z — clone d'Infectonator 3</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game" width="1280" height="720"></canvas>
+
+    <div id="hud">
+      <div class="hud-group">
+        <div class="stat">
+          <span class="label">TEMPS</span>
+          <span class="value" id="hud-time">2:00</span>
+        </div>
+        <div class="stat humans">
+          <span class="label">HUMAINS</span>
+          <span class="value" id="hud-humans">0</span>
+        </div>
+        <div class="stat zombies">
+          <span class="label">ZOMBIES</span>
+          <span class="value" id="hud-zombies">0</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="energy" id="hud-energy">
+          <span class="label">VIRUS · COÛT 12</span>
+          <div class="energy-bar"><div id="energy-fill"></div></div>
+          <span class="value" id="energy-text">0</span>
+        </div>
+        <button id="btn-pause" class="icon-btn" title="Pause (Espace)">II</button>
+      </div>
+    </div>
+
+    <div id="update-banner" class="update-banner" hidden>
+      <span class="update-text">Mise à jour <b id="update-version">V1.0.1</b> disponible</span>
+      <span id="update-status" class="update-status"></span>
+      <div class="update-actions">
+        <button id="update-install" class="btn small primary" type="button">INSTALLER</button>
+        <button id="update-later" class="btn small" type="button">PLUS TARD</button>
+      </div>
+    </div>
+
+    <div id="overlay" class="overlay">
+      <div class="card">
+        <p class="kicker">clone d'Infectonator 3</p>
+        <h1>APOCALYPSE <span>Z</span></h1>
+        <p class="lead">Infecte toute la ville avant la fin du temps.</p>
+        <ul class="rules">
+          <li><b>Clic</b> — lâche un zombie (coûte du virus)</li>
+          <li>Un zombie mord un humain : l'humain devient zombie</li>
+          <li><b>Espace</b> — pause &nbsp;·&nbsp; <b>R</b> — recommencer</li>
+        </ul>
+        <button class="btn primary" data-action="start">COMMENCER</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

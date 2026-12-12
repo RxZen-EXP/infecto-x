@@ -1,0 +1,10 @@
+{
+  "name": "infectonator-clone",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Clone progressif d'Infectonator 3 - etape 1 : boucle de jeu",
+  "scripts": {
+    "start": "python3 -m http.server 3013"
+  }
+}
