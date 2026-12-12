@@ -24,17 +24,25 @@
           <span class="label">ZOMBIES</span>
           <span class="value" id="hud-zombies">0</span>
         </div>
+        <div class="stat money">
+          <span class="label">ARGENT</span>
+          <span class="value" id="hud-money">$0</span>
+        </div>
       </div>
 
       <div class="hud-group">
         <div class="energy" id="hud-energy">
-          <span class="label">VIRUS · COÛT 12</span>
+          <span class="label" id="energy-label">VIRUS · COÛT 12</span>
           <div class="energy-bar"><div id="energy-fill"></div></div>
           <span class="value" id="energy-text">0</span>
         </div>
         <button id="btn-pause" class="icon-btn" title="Pause (Espace)">II</button>
       </div>
     </div>
+
+    <div id="combo" class="combo" hidden>×1</div>
+
+    <div id="zombie-bar" class="zombie-bar"></div>
 
     <div id="update-banner" class="update-banner" hidden>
       <span class="update-text">Mise à jour <b id="update-version">V1.0.1</b> disponible</span>

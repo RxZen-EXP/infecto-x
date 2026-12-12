@@ -1,8 +1,9 @@
-// La partie : population, vagues, énergie, conditions de victoire.
+// La partie : population, énergie, argent, combo et conditions de victoire.
 
-import { CONFIG, WORLD } from "./config.js";
+import { CONFIG, WORLD, ZOMBIE_TYPES } from "./config.js";
 import { Human, Zombie } from "./entities.js";
 import { buildMap, drawBackground } from "./world.js";
+import { Save } from "./save.js";
 import { clamp, rand, shuffle } from "./utils.js";
 
 export class Game {
@@ -12,7 +13,34 @@ export class Game {
     this.animTime = 0;
     this.hover = null;
     this.onEnd = null;
+    this.selectedId = ZOMBIE_TYPES[0].id;
     this.reset();
+  }
+
+  get selectedType() {
+    return ZOMBIE_TYPES.find((t) => t.id === this.selectedId) || ZOMBIE_TYPES[0];
+  }
+
+  select(id) {
+    if (ZOMBIE_TYPES.some((t) => t.id === id)) this.selectedId = id;
+  }
+
+  // ---------- Améliorations du labo ----------
+
+  get maxEnergy() {
+    return CONFIG.virus.max + Save.level("pool") * 10;
+  }
+
+  get regen() {
+    return CONFIG.virus.regen + Save.level("regen") * 1.2;
+  }
+
+  costOf(type) {
+    return Math.round(type.cost * (1 - 0.06 * Save.level("dna")));
+  }
+
+  biteTimeOf(type) {
+    return type.biteTime * (1 - 0.06 * Save.level("jaw"));
   }
 
   reset() {
@@ -26,7 +54,10 @@ export class Game {
     this.infections = 0;
     this.score = 0;
     this.timeBonus = 0;
-    this.energy = CONFIG.virus.start;
+    this.runCoins = 0;
+    this.energy = CONFIG.virus.start + Save.level("pool") * 4;
+    this.combo = 0;
+    this.comboTimer = 0;
 
     this.decals = document.createElement("canvas");
     this.decals.width = WORLD.w;
@@ -104,25 +135,37 @@ export class Game {
 
   trySpawnZombie(x, y) {
     if (this.state !== "playing") return false;
-    if (this.energy < CONFIG.virus.zombieCost) return false;
-    if (!this.canStand(x, y, CONFIG.zombie.r + 4)) return false;
+    const type = this.selectedType;
+    const cost = this.costOf(type);
+    if (this.energy < cost) return false;
+    if (!this.canStand(x, y, type.r + 4)) return false;
 
-    this.energy -= CONFIG.virus.zombieCost;
-    this.zombies.push(new Zombie(x, y));
+    this.energy -= cost;
+    this.zombies.push(new Zombie(x, y, type));
     this.burst(x, y - 10, "#9bea7d", 14, 130);
-    this.popups.push({ x, y: y - 30, text: "ZOMBIE !", color: "#a6f283", life: 0.9, max: 0.9 });
+    this.popups.push({ x, y: y - 34, text: type.name.toUpperCase(), color: "#a6f283", life: 0.9, max: 0.9 });
     return true;
   }
 
-  infect(human) {
+  infect(human, zombie) {
     if (human.dead) return;
     human.dead = true;
     this.infections++;
-    this.score += 10;
-    this.pendingZombies.push(new Zombie(human.x, human.y));
+    this.pendingZombies.push(new Zombie(human.x, human.y, zombie.type));
+
+    // Combo : des infections rapprochées rapportent plus.
+    this.combo = this.comboTimer > 0 ? this.combo + 1 : 1;
+    this.comboTimer = CONFIG.combo.window;
+    const mult = Math.min(CONFIG.combo.max, 1 + CONFIG.combo.step * (this.combo - 1));
+
+    const gain = Math.max(1, Math.round(zombie.type.coins * mult));
+    this.runCoins += gain;
+    Save.addCoins(gain);
+    this.score += Math.round(10 * mult);
+
     this.bloodSplat(human.x, human.y);
     this.burst(human.x, human.y - 12, "#b3202c", 12, 110);
-    this.popups.push({ x: human.x, y: human.y - 34, text: "+10", color: "#ffd166", life: 0.9, max: 0.9 });
+    this.popups.push({ x: human.x, y: human.y - 34, text: "+$" + gain, color: "#ffd166", life: 0.9, max: 0.9 });
   }
 
   // ---------- Mise à jour ----------
@@ -133,7 +176,12 @@ export class Game {
 
     this.elapsed += dt;
     this.timeLeft = Math.max(0, this.timeLeft - dt);
-    this.energy = Math.min(CONFIG.virus.max, this.energy + CONFIG.virus.regen * dt);
+    this.energy = Math.min(this.maxEnergy, this.energy + this.regen * dt);
+
+    if (this.comboTimer > 0) {
+      this.comboTimer -= dt;
+      if (this.comboTimer <= 0) this.combo = 0;
+    }
 
     for (const h of this.humans) h.update(dt, this);
 
@@ -169,6 +217,7 @@ export class Game {
   end(result) {
     if (this.state !== "playing") return;
     this.state = result;
+    this.combo = 0;
     this.timeBonus = Math.round(this.timeLeft * 5);
     this.score += this.timeBonus;
     if (this.onEnd) this.onEnd(result);
@@ -241,12 +290,13 @@ export class Game {
     // Curseur : montre où le zombie va apparaître.
     if (this.state === "playing" && this.hover) {
       const { x, y } = this.hover;
-      const ok = this.energy >= CONFIG.virus.zombieCost && this.canStand(x, y, CONFIG.zombie.r + 4);
+      const type = this.selectedType;
+      const ok = this.energy >= this.costOf(type) && this.canStand(x, y, type.r + 4);
       ctx.strokeStyle = ok ? "rgba(155,234,125,0.9)" : "rgba(224,82,82,0.9)";
       ctx.lineWidth = 2;
       ctx.setLineDash([5, 5]);
       ctx.beginPath();
-      ctx.arc(x, y, 16, 0, Math.PI * 2);
+      ctx.arc(x, y, 16 * type.scale, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
     }

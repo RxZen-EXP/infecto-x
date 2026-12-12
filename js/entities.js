@@ -10,9 +10,6 @@ const SHIRTS = [
 
 const SKINS = ["#f0c49c", "#dfab86", "#c9895f", "#ab6a40", "#7f4d2c"];
 
-const Z_SKINS = ["#8fbf6a", "#7aa85a", "#9ccf74", "#6f9a52", "#a8d47e"];
-const Z_SHIRTS = ["#3f4a3a", "#4a4438", "#394452", "#513b3b", "#3b4a46"];
-
 export class Human {
   constructor(x, y) {
     this.x = x;
@@ -164,17 +161,21 @@ export class Human {
 }
 
 export class Zombie {
-  constructor(x, y) {
+  constructor(x, y, type) {
+    this.type = type;
     this.x = x;
     this.y = y;
-    this.r = CONFIG.zombie.r;
+    this.r = type.r;
+    this.scale = type.scale;
+    this.walkSpeed = type.walkSpeed;
+    this.chaseSpeed = type.chaseSpeed;
     this.dir = rand(0, Math.PI * 2);
     this.state = "idle"; // idle | chase | biting
     this.victim = null;
     this.cooldown = 0.25;
     this.wanderTimer = rand(0.2, 1.5);
-    this.skin = pick(Z_SKINS);
-    this.shirt = pick(Z_SHIRTS);
+    this.skin = pick(type.skins);
+    this.shirt = pick(type.shirts);
     this.phase = rand(0, Math.PI * 2);
     this.moving = false;
     this.animTime = 0;
@@ -192,9 +193,9 @@ export class Zombie {
         return;
       }
       this.dir = Math.atan2(v.y - this.y, v.x - this.x);
-      v.biteProgress += dt / CONFIG.zombie.biteTime;
+      v.biteProgress += dt / game.biteTimeOf(this.type);
       if (v.biteProgress >= 1) {
-        game.infect(v);
+        game.infect(v, this);
         this.state = "idle";
         this.victim = null;
         this.cooldown = 0.18;
@@ -229,7 +230,7 @@ export class Zombie {
         return;
       }
 
-      const step = CONFIG.zombie.chaseSpeed * dt;
+      const step = this.chaseSpeed * dt;
       const moved = game.moveEntity(this, Math.cos(this.dir) * step, Math.sin(this.dir) * step);
       if (!moved) {
         // Bloqué par un mur : glisse sur le côté.
@@ -252,7 +253,7 @@ export class Zombie {
       this.moving = Math.random() > 0.3;
     }
     if (this.moving) {
-      const step = CONFIG.zombie.walkSpeed * dt;
+      const step = this.walkSpeed * dt;
       const moved = game.moveEntity(this, Math.cos(this.dir) * step, Math.sin(this.dir) * step);
       if (!moved) this.wanderTimer = 0;
     }
@@ -267,6 +268,14 @@ export class Zombie {
     const x = this.x;
     const y = this.y;
     const r = this.r;
+
+    // Le colosse est dessiné plus grand, autour de ses pieds.
+    ctx.save();
+    if (this.scale !== 1) {
+      ctx.translate(x, y);
+      ctx.scale(this.scale, this.scale);
+      ctx.translate(-x, -y);
+    }
 
     // Ombre
     ctx.fillStyle = "rgba(0,0,0,0.3)";
@@ -322,5 +331,7 @@ export class Zombie {
     ctx.arc(x - 2 + ex, headY - 0.5 + ey, 1.15, 0, Math.PI * 2);
     ctx.arc(x + 2 + ex, headY - 0.5 + ey, 1.15, 0, Math.PI * 2);
     ctx.fill();
+
+    ctx.restore();
   }
 }

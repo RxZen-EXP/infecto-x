@@ -103,6 +103,10 @@ canvas {
   color: var(--green-bright);
 }
 
+.stat.money .value {
+  color: var(--yellow);
+}
+
 .energy {
   display: flex;
   align-items: center;
@@ -159,12 +163,112 @@ canvas {
   color: var(--green-bright);
 }
 
+/* ---------- Combo ---------- */
+
+.combo {
+  position: absolute;
+  left: 50%;
+  top: clamp(58px, 7vw, 96px);
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 3px 14px;
+  border-radius: 999px;
+  font-size: clamp(11px, 1.25vw, 17px);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #1a1204;
+  background: linear-gradient(180deg, #ffd166, #e8a52e);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.combo[hidden] {
+  display: none;
+}
+
+#stage.has-update .combo {
+  top: clamp(104px, 11vw, 150px);
+}
+
+/* ---------- Barre des zombies ---------- */
+
+.zombie-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  display: flex;
+  justify-content: center;
+  gap: clamp(6px, 0.9vw, 12px);
+  padding: clamp(6px, 1vw, 14px);
+  font-size: clamp(10px, 1.05vw, 14px);
+  pointer-events: none;
+}
+
+.zcard {
+  pointer-events: auto;
+  font: inherit;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition: border-color 0.15s, transform 0.15s, background 0.15s;
+}
+
+.zcard:hover {
+  border-color: var(--green);
+}
+
+.zcard.active {
+  border-color: var(--green-bright);
+  background: rgba(40, 74, 38, 0.85);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+}
+
+.zcard.broke {
+  opacity: 0.5;
+}
+
+.zkey {
+  display: grid;
+  place-items: center;
+  width: 1.55em;
+  height: 1.55em;
+  border-radius: 4px;
+  font-size: 0.85em;
+  font-weight: 700;
+  color: #0d150d;
+  background: rgba(126, 217, 87, 0.55);
+}
+
+.zname {
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.zcost {
+  color: var(--green-bright);
+  font-weight: 700;
+}
+
+.zcard.broke .zcost {
+  color: var(--red);
+}
+
 /* ---------- Bandeau de mise à jour ---------- */
 
 .update-banner {
   position: absolute;
   inset: 0 0 auto 0;
-  z-index: 5;
+  z-index: 8;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -218,6 +322,8 @@ canvas {
 .overlay {
   position: absolute;
   inset: 0;
+  z-index: 6;
+  overflow-y: auto;
   display: grid;
   place-items: center;
   padding: 20px;
@@ -324,6 +430,83 @@ canvas {
 .stats b {
   font-size: clamp(14px, 1.6vw, 19px);
   color: #eaffdf;
+}
+
+.wallet {
+  margin: 0 0 18px;
+  font-size: clamp(13px, 1.3vw, 16px);
+  color: #b7c9b8;
+}
+
+.wallet b {
+  color: var(--yellow);
+  font-size: 1.25em;
+}
+
+/* ---------- Boutique ---------- */
+
+.card.shop {
+  width: min(640px, 94%);
+  text-align: left;
+}
+
+.card.shop h1 {
+  font-size: clamp(22px, 3vw, 34px);
+}
+
+.card.shop .kicker,
+.card.shop .wallet {
+  text-align: center;
+}
+
+.shop-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 20px;
+}
+
+.shop-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.shop-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.shop-info b {
+  display: block;
+  color: #eaffdf;
+  font-size: clamp(12px, 1.25vw, 15px);
+}
+
+.shop-info span {
+  display: block;
+  color: var(--muted);
+  font-size: clamp(10px, 1.05vw, 13px);
+  margin: 2px 0 5px;
+}
+
+.pips {
+  display: flex;
+  gap: 3px;
+}
+
+.pips i {
+  width: 14px;
+  height: 5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.pips i.on {
+  background: var(--green-bright);
 }
 
 .btn {
