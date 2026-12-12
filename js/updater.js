@@ -55,7 +55,7 @@ function wire() {
   if (!banner || !install || !later) return;
 
   install.addEventListener("click", () => {
-    if (!pending) return;
+    if (!pending || !bridge) return;
     setBusy(true);
     setStatus("Téléchargement…");
     try {
@@ -72,8 +72,8 @@ function wire() {
 }
 
 export function initUpdater() {
-  if (!bridge || typeof bridge.check !== "function") return;
   wire();
+  if (!bridge || typeof bridge.check !== "function") return;
   try {
     bridge.check();
   } catch (error) {
