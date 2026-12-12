@@ -1,10 +1,8 @@
 package com.infectox.game;
 
 import android.app.Activity;
-import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
-import android.os.Process;
 import android.util.Log;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -102,13 +100,14 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** Redémarre l'application pour charger les nouveaux fichiers. */
+    /** Redémarre le jeu pour charger les nouveaux fichiers. */
     private void restartApp() {
         runOnUiThread(() -> {
-            Intent intent = new Intent(MainActivity.this, MainActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-            Process.killProcess(Process.myPid());
+            if (webView == null) return;
+            webView.clearCache(true);
+            webView.clearHistory();
+            webView.loadUrl("about:blank");
+            webView.post(() -> webView.loadUrl(START_URL + "?reload=" + System.currentTimeMillis()));
         });
     }
 
