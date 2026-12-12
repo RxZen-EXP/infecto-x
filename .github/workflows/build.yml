@@ -1,4 +1,4 @@
-name: APK + mise à jour
+name: APK + mise a jour
 
 on:
   push:
@@ -44,7 +44,7 @@ jobs:
             -PappVersion=${{ steps.version.outputs.name }} \
             -PappVersionCode=${{ steps.version.outputs.code }}
 
-      - name: Créer le paquet web
+      - name: Creer le paquet web
         run: zip -r web.zip index.html css js version.json
 
       - name: Renommer l'APK
@@ -55,6 +55,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="v${{ steps.version.outputs.name }}"
-          gh release view "$TAG" >/dev/null 2>&1 \
-            || gh release create "$TAG" --title "Infecto X $TAG" --notes "Version $TAG"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Infecto X $TAG" --notes "Version $TAG"
           gh release upload "$TAG" web.zip infecto-x.apk --clobber
