@@ -53,6 +53,8 @@ export class Game {
     this.elapsed = 0;
     this.infected = 0;
     this.runAdn = 0;
+    this.killed = 0;
+    this.tracers = [];
     this.score = 0;
     this.infectsLeft = 1;
     this.infectionArmed = false;
@@ -64,8 +66,58 @@ export class Game {
     this.decals.height = WORLD.h;
 
     this.spawnPopulation(this.country ? this.country.pop : CONFIG.level.population);
+    this.assignRoles();
     this.totalHumans = this.humans.length;
     this.goalCount = Math.max(1, Math.ceil(this.totalHumans * this.goal));
+  }
+
+  // Plus le pays est peuplé, plus il y a de policiers et de SWAT.
+  assignRoles() {
+    const P = CONFIG.police;
+    const n = this.humans.length;
+    const threat = clamp((n - P.threatFrom) / P.threatPop, 0, 1);
+    this.copCount = Math.min(n, Math.round(P.minCops + threat * P.copRatio));
+    this.swatCount = n >= P.swatFrom ? Math.min(n - this.copCount, Math.round(1 + threat * P.swatRatio)) : 0;
+
+    const pool = shuffle(this.humans.slice());
+    for (let i = 0; i < this.copCount; i++) pool[i].setRole("cop");
+    for (let i = this.copCount; i < this.copCount + this.swatCount; i++) pool[i].setRole("swat");
+  }
+
+  // ---------- Tir ----------
+
+  shoot(shooter, target) {
+    const spec = shooter.weapon;
+    shooter.ammo -= 1;
+    shooter.fireTimer = spec.interval;
+
+    const mx = shooter.x + Math.cos(shooter.dir) * 12;
+    const my = shooter.y - 26 + Math.sin(shooter.dir) * 6;
+    this.tracers.push({ x1: mx, y1: my, x2: target.x, y2: target.y - 26, life: 0.1, max: 0.1 });
+
+    if (Math.random() > spec.accuracy) return;
+
+    target.hp -= spec.damage;
+    target.hitFlash = 0.12;
+    this.burst(target.x, target.y - 26, "#8b1f27", 5, 70);
+
+    if (target.hp <= 0) this.killZombie(target);
+  }
+
+  // Un zombie abattu par balle ne se transforme pas en allié : il tombe.
+  killZombie(z) {
+    if (z.dead) return;
+    z.dead = true;
+    if (z.victim) {
+      z.victim.state = "walk";
+      z.victim.biteProgress = 0;
+      z.victim.panic = 1.2;
+      z.victim = null;
+    }
+    this.killed += 1;
+    this.bloodSplat(z.x, z.y);
+    this.burst(z.x, z.y - 20, "#6f9a52", 12, 120);
+    this.popups.push({ x: z.x, y: z.y - 50, text: "ABATTU", color: "#ff8f8f", life: 0.7, max: 0.7 });
   }
 
   start(country, loadout, tutorial = false) {
@@ -233,7 +285,11 @@ export class Game {
     for (const h of this.humans) h.update(dt, this);
     for (const z of this.zombies) z.update(dt, this);
 
+    for (const tr of this.tracers) tr.life -= dt;
+    this.tracers = this.tracers.filter((tr) => tr.life > 0);
+
     this.humans = this.humans.filter((h) => !h.dead);
+    this.zombies = this.zombies.filter((z) => !z.dead);
     if (this.pendingZombies.length) {
       this.zombies.push(...this.pendingZombies);
       this.pendingZombies.length = 0;
@@ -307,6 +363,18 @@ export class Game {
 
     const entities = this.humans.concat(this.zombies).sort((a, b) => a.y - b.y);
     for (const e of entities) e.draw(ctx, t);
+
+    // Traces des balles
+    for (const tr of this.tracers) {
+      ctx.globalAlpha = clamp(tr.life / tr.max, 0, 1);
+      ctx.strokeStyle = "#ffe9a8";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(tr.x1, tr.y1);
+      ctx.lineTo(tr.x2, tr.y2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
 
     for (const p of this.particles) {
       ctx.globalAlpha = clamp(p.life / p.max, 0, 1);

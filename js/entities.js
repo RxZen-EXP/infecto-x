@@ -1,6 +1,6 @@
 // Humains et zombies : logique + dessin (style cartoon à gros contours).
 
-import { CONFIG } from "./config.js";
+import { ARMED, CONFIG } from "./config.js";
 import { dist2, pick, rand, roundRect } from "./utils.js";
 
 const TAU = Math.PI * 2;
@@ -60,10 +60,33 @@ export class Human {
     this.pants = pick(PANTS);
     this.hair = pick(HAIRS);
     this.hat = Math.random() > 0.78 ? pick(HATS) : null;
+    this.helmet = false;
+    this.role = "civil"; // civil | cop | swat
+    this.weapon = null;
+    this.ammo = 0;
+    this.fireTimer = rand(0.2, 1.1);
+    this.target = null;
     this.phase = rand(0, TAU);
     this.moving = true;
     this.dead = false;
     this.animTime = 0;
+  }
+
+  // La police et le SWAT portent une arme et des balles en nombre limité.
+  setRole(role) {
+    this.role = role;
+    const spec = ARMED[role];
+    if (!spec) {
+      this.weapon = null;
+      this.ammo = 0;
+      this.helmet = false;
+      return;
+    }
+    this.weapon = spec;
+    this.ammo = spec.ammo;
+    this.helmet = true;
+    this.shirt = spec.color;
+    this.hat = spec.hat;
   }
 
   update(dt, game) {
@@ -73,6 +96,33 @@ export class Human {
       this.moving = false;
       this.panic = Math.max(0, this.panic - dt);
       return;
+    }
+
+    // Tireur : il s'arrête, vise et tire tant qu'il a des balles.
+    if (this.weapon) {
+      this.fireTimer = Math.max(0, this.fireTimer - dt);
+      let target = null;
+      let best = this.weapon.range ** 2;
+      for (const z of game.zombies) {
+        if (z.dead) continue;
+        const d = dist2(this, z);
+        if (d < best) {
+          best = d;
+          target = z;
+        }
+      }
+      this.target = target;
+
+      // Trop près : il panique et fuit au lieu de tirer.
+      if (target && best > 80 * 80) {
+        this.dir = Math.atan2(target.y - this.y, target.x - this.x);
+        this.moving = false;
+        this.panic = 0;
+        if (this.ammo > 0 && this.fireTimer <= 0) game.shoot(this, target);
+        return;
+      }
+    } else {
+      this.target = null;
     }
 
     // Un zombie proche fait paniquer l'humain.
@@ -152,12 +202,46 @@ export class Human {
     limb(ctx, -6, -30 + bob, -8.6 - swing * 2.6, -18 + bob, 3.4, this.skin);
     limb(ctx, 6, -30 + bob, 8.6 + swing * 2.6, -18 + bob, 3.4, this.skin);
 
+    // Arme du policier ou du SWAT
+    if (this.weapon) {
+      const flash = this.fireTimer > this.weapon.interval - 0.09;
+      ctx.save();
+      ctx.rotate(Math.sin(this.animTime * 2.2) * 0.05);
+      if (this.role === "swat") {
+        limb(ctx, 4, -26 + bob, 15, -27 + bob, 2.6, "#23282d");
+        ctx.fillStyle = "#2c333a";
+        ctx.fillRect(14, -30 + bob, 12, 3.4);
+        ctx.fillRect(17, -34 + bob, 4, 5);
+      } else {
+        limb(ctx, 5, -27 + bob, 9, -24 + bob, 2.4, "#2c3238");
+        ctx.fillStyle = "#2c3238";
+        ctx.fillRect(8, -28 + bob, 7, 3.6);
+      }
+      if (flash) {
+        ctx.fillStyle = "rgba(255, 226, 140, 0.95)";
+        ctx.beginPath();
+        ctx.arc(this.role === "swat" ? 27 : 16, this.role === "swat" ? -28 : -26, 4.2, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     // Tête
     const headY = -41 + bob;
     head(ctx, 0, headY, 7, this.skin);
 
     // Cheveux ou casquette
-    if (this.hat) {
+    if (this.helmet) {
+      ctx.beginPath();
+      ctx.ellipse(0, headY - 2.2, 7.6, 5.6, 0, Math.PI, TAU);
+      ctx.fillStyle = this.hat;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = OUTLINE;
+      ctx.stroke();
+      ctx.fillStyle = "rgba(150, 190, 210, 0.45)";
+      ctx.fillRect(-7, headY - 2.4, 14, 2);
+    } else if (this.hat) {
       ctx.beginPath();
       ctx.ellipse(0, headY - 2.6, 7.1, 4.8, 0, Math.PI, TAU);
       ctx.fillStyle = this.hat;
@@ -232,10 +316,16 @@ export class Zombie {
     this.moving = false;
     this.animTime = 0;
     this.wound = rand(0.2, 0.6);
+    this.maxHp = type.hp;
+    this.hp = type.hp;
+    this.hitFlash = 0;
+    this.dead = false;
   }
 
   update(dt, game) {
+    if (this.dead) return;
     this.animTime += dt;
+    if (this.hitFlash > 0) this.hitFlash -= dt;
     if (this.cooldown > 0) this.cooldown -= dt;
 
     if (this.state === "biting") {
@@ -395,5 +485,15 @@ export class Zombie {
     ctx.stroke();
 
     ctx.restore();
+
+    // Barre de vie : visible seulement quand le zombie est blessé.
+    if (this.hp < this.maxHp) {
+      const w = 22;
+      const y = this.y - 58 * this.scale;
+      ctx.fillStyle = "rgba(8, 12, 10, 0.75)";
+      ctx.fillRect(this.x - w / 2 - 1, y - 1, w + 2, 5);
+      ctx.fillStyle = "#e05252";
+      ctx.fillRect(this.x - w / 2, y, w * Math.max(0, this.hp / this.maxHp), 3);
+    }
   }
 }

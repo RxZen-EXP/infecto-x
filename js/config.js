@@ -12,6 +12,7 @@ export const ZOMBIE_TYPES = [
     adn: 1,
     r: 9,
     scale: 1,
+    hp: 100,
     walkSpeed: 18,
     chaseSpeed: 66,
     biteTime: 0.9,
@@ -26,6 +27,7 @@ export const ZOMBIE_TYPES = [
     adn: 1,
     r: 8.5,
     scale: 0.94,
+    hp: 78,
     walkSpeed: 30,
     chaseSpeed: 108,
     biteTime: 0.6,
@@ -40,6 +42,7 @@ export const ZOMBIE_TYPES = [
     adn: 1,
     r: 8,
     scale: 0.78,
+    hp: 70,
     walkSpeed: 26,
     chaseSpeed: 58,
     biteTime: 0.95,
@@ -54,6 +57,7 @@ export const ZOMBIE_TYPES = [
     adn: 2,
     r: 12,
     scale: 1.5,
+    hp: 320,
     walkSpeed: 14,
     chaseSpeed: 60,
     biteTime: 1.5,
@@ -68,6 +72,7 @@ export const ZOMBIE_TYPES = [
     adn: 2,
     r: 8.5,
     scale: 1,
+    hp: 84,
     walkSpeed: 34,
     chaseSpeed: 132,
     biteTime: 0.45,
@@ -84,6 +89,31 @@ export const UPGRADES = [
   { id: "fury", name: "Furie", desc: "+5 % de vitesse pour les zombies", max: 5, cost: 130, step: 1.45 },
   { id: "contagion", name: "Contagion", desc: "+15 % de rayon d'infection", max: 3, cost: 200, step: 1.6 },
 ];
+
+// Humains armés : la police et le SWAT tirent sur les zombies.
+// Ils ont peu de balles, puis ils fuient comme les civils.
+export const ARMED = {
+  cop: {
+    name: "Police",
+    range: 240,
+    interval: 1.5,
+    damage: 38,
+    ammo: 9,
+    accuracy: 0.8,
+    color: "#33557f",
+    hat: "#1d3557",
+  },
+  swat: {
+    name: "SWAT",
+    range: 300,
+    interval: 0.62,
+    damage: 22,
+    ammo: 24,
+    accuracy: 0.78,
+    color: "#2b3138",
+    hat: "#20262c",
+  },
+};
 
 export const CONFIG = {
   // Valeurs par défaut d'une zone ; la carte du monde les remplace.
@@ -107,6 +137,16 @@ export const CONFIG = {
   // Le seul pouvoir du joueur : une infection par zone.
   infection: {
     radius: 95,
+  },
+
+  // Plus le pays est peuplé, plus il y a de policiers et de SWAT.
+  police: {
+    minCops: 2,
+    copRatio: 10,
+    threatPop: 240,
+    threatFrom: 24,
+    swatFrom: 90,
+    swatRatio: 4,
   },
 
   combo: {

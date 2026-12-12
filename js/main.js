@@ -150,7 +150,10 @@ function startCountry(country) {
   lastCountry = country;
   const tutorial = !!country.tutorial && !Save.data.tutorialDone;
   game.start(country, types, tutorial);
-  els.team.textContent = "ÉQUIPE · " + types.map((t) => t.name).join("  ·  ");
+  const police = [game.copCount ? `POLICE ${game.copCount}` : "", game.swatCount ? `SWAT ${game.swatCount}` : ""]
+    .filter(Boolean)
+    .join(" · ");
+  els.team.textContent = "ÉQUIPE · " + types.map((t) => t.name).join("  ·  ") + (police ? "   |   " + police : "");
   setScreen("level");
   hideOverlay();
 }
@@ -206,8 +209,11 @@ function updateHud() {
         ? "1. Tape INFECTION en haut à droite."
         : "Tape INFECTION, puis une zone dense de la ville.";
     } else if (game.infected < game.goalCount && game.zombies.length > 0) {
+      const armed = game.copCount + game.swatCount;
       text = game.tutorial
         ? `3. Les zombies contaminent les autres. Atteins ${Math.round(game.goal * 100)} % avant la fin.`
+        : armed > 0
+        ? `La police tire sur tes zombies. Atteins ${Math.round(game.goal * 100)} % vite.`
         : `Atteins ${Math.round(game.goal * 100)} % avant la fin du temps.`;
     }
   }
@@ -264,6 +270,7 @@ function resultCard(result) {
       <div class="stats">
         <div><span>Infectés</span><b>${game.infected} / ${game.totalHumans}</b></div>
         <div><span>ADN gagné</span><b>+${earned}</b></div>
+        <div><span>Abattus</span><b>${game.killed}</b></div>
         <div><span>Bonus pays</span><b>${won ? "+" + (game.rewardEarned || 0) : "0"}</b></div>
       </div>
       <button class="btn primary" data-action="map">CARTE</button>
