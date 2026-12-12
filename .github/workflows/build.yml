@@ -1,0 +1,59 @@
+name: APK + mise a jour
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Lire la version
+        id: version
+        run: |
+          VERSION=$(node -p "require('./version.json').version")
+          CODE=$(node -e "const v='${VERSION}'.split('.').map(Number); console.log(v[0]*10000+(v[1]||0)*100+(v[2]||0))")
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Copier les fichiers du jeu dans l'APK
+        run: |
+          mkdir -p android/app/src/main/assets/www
+          rm -rf android/app/src/main/assets/www/*
+          cp -r index.html css js version.json android/app/src/main/assets/www/
+
+      - name: Compiler l'APK
+        working-directory: android
+        run: |
+          gradle assembleDebug --no-daemon \
+            -PappVersion=${{ steps.version.outputs.name }} \
+            -PappVersionCode=${{ steps.version.outputs.code }}
+
+      - name: Creer le paquet web
+        run: zip -r web.zip index.html css js version.json
+
+      - name: Renommer l'APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk infecto-x.apk
+
+      - name: Publier la version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.version.outputs.name }}"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Infecto X $TAG" --notes "Version $TAG"
+          gh release upload "$TAG" web.zip infecto-x.apk --clobber
