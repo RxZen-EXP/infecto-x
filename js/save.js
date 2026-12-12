@@ -1,6 +1,7 @@
 // Sauvegarde locale : ADN, améliorations, zombies débloqués, équipe et progression.
 
 import { UPGRADES, ZOMBIE_TYPES } from "./config.js";
+import { allCountries } from "./worldmap.js";
 
 const KEY = "infectoX.save.v2";
 
@@ -51,7 +52,8 @@ export const Save = {
       }
 
       if (Array.isArray(parsed.cleared)) {
-        this.data.cleared = parsed.cleared.filter((id) => typeof id === "string");
+        const known = allCountries().map((c) => c.id);
+        this.data.cleared = parsed.cleared.filter((id) => typeof id === "string" && known.includes(id));
       }
     } catch (error) {
       // Sauvegarde illisible : on repart de zéro.

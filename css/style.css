@@ -53,18 +53,14 @@ body {
 /* ---------- Écrans ---------- */
 
 #hud,
-#zombie-bar,
 #hint,
 #combo,
+#team,
 #map-ui {
   display: none;
 }
 
 #stage[data-screen="level"] #hud {
-  display: flex;
-}
-
-#stage[data-screen="level"] #zombie-bar {
   display: flex;
 }
 
@@ -76,12 +72,18 @@ body {
   display: block;
 }
 
+#stage[data-screen="level"] #team {
+  display: block;
+}
+
 #stage[data-screen="map"] #map-ui,
+#stage[data-screen="continent"] #map-ui,
 #stage[data-screen="title"] #map-ui {
   display: block;
 }
 
 #stage[data-screen="map"] #game,
+#stage[data-screen="continent"] #game,
 #stage[data-screen="title"] #game {
   display: none;
 }
@@ -207,7 +209,7 @@ body {
 .hint {
   position: absolute;
   left: 50%;
-  bottom: clamp(64px, 8vw, 96px);
+  bottom: clamp(48px, 6vw, 74px);
   transform: translateX(-50%);
   z-index: 4;
   max-width: min(760px, 86%);
@@ -224,6 +226,27 @@ body {
 
 #stage.has-update .combo {
   top: clamp(100px, 10.5vw, 144px);
+}
+
+.team {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(8px, 1.2vw, 16px);
+  transform: translateX(-50%);
+  z-index: 4;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: clamp(9px, 1vw, 13px);
+  letter-spacing: 0.08em;
+  color: #bfe3b0;
+  background: rgba(10, 16, 13, 0.78);
+  border: 1px solid rgba(126, 217, 87, 0.25);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#btn-back[hidden] {
+  display: none;
 }
 
 /* ---------- Barre des zombies ---------- */

@@ -32,7 +32,7 @@
         </div>
         <div class="stat">
           <span class="label">ZOMBIES</span>
-          <span class="value" id="hud-spawns">0/0</span>
+          <span class="value" id="hud-zombies">0</span>
         </div>
       </div>
 
@@ -46,17 +46,18 @@
 
     <div id="combo" class="combo" hidden>×1</div>
     <div id="hint" class="hint" hidden></div>
-    <div id="zombie-bar" class="zombie-bar"></div>
+    <div id="team" class="team"></div>
 
-    <!-- Carte du monde -->
+    <!-- Cartes (monde et continent) -->
     <div id="map-ui">
       <div class="map-top">
         <div class="map-stats">
           <span class="dna">ADN <b id="map-dna">0</b></span>
-          <span class="dna">ZONES <b id="map-progress">0 / 11</b></span>
+          <span class="dna">ZONES <b id="map-progress">0 / 21</b></span>
         </div>
-        <div class="map-title">CARTE DU MONDE</div>
+        <div class="map-title" id="map-title">CARTE DU MONDE</div>
         <div class="map-actions">
+          <button id="btn-back" class="btn small" type="button" hidden>◀ RETOUR</button>
           <button id="btn-lab" class="btn small" type="button">LABO</button>
           <button id="btn-menu" class="btn small" type="button">MENU</button>
         </div>
@@ -65,7 +66,7 @@
     </div>
 
     <div id="update-banner" class="update-banner" hidden>
-      <span class="update-text">Mise à jour <b id="update-version">V1.0.3</b> disponible</span>
+      <span class="update-text">Mise à jour <b id="update-version">V1.0.4</b> disponible</span>
       <span id="update-status" class="update-status"></span>
       <div class="update-actions">
         <button id="update-install" class="btn small primary" type="button">INSTALLER</button>

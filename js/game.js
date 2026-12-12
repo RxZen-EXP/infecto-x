@@ -1,4 +1,4 @@
-// Une zone à infecter : population, spawns limités, pouvoir d'infection, victoire.
+// Une zone à infecter : une seule infection, puis les zombies se propagent seuls.
 
 import { CONFIG, WORLD } from "./config.js";
 import { Human, Zombie } from "./entities.js";
@@ -13,28 +13,11 @@ export class Game {
     this.animTime = 0;
     this.hover = null;
     this.onEnd = null;
-    this.region = null;
+    this.country = null;
     this.loadout = [];
-    this.selectedIndex = 0;
     this.infectionArmed = false;
     this.tutorial = false;
     this.reset();
-  }
-
-  get selectedType() {
-    return this.loadout[this.selectedIndex] || this.loadout[0] || null;
-  }
-
-  select(index) {
-    if (this.loadout[index]) {
-      this.selectedIndex = index;
-      this.infectionArmed = false;
-    }
-  }
-
-  get maxSpawns() {
-    const base = this.region ? this.region.spawns : CONFIG.level.spawns;
-    return base + Save.level("reserve") * 2;
   }
 
   get infectRadius() {
@@ -49,6 +32,15 @@ export class Game {
     return type.chaseSpeed * (1 + 0.05 * Save.level("fury"));
   }
 
+  // Les zombies envoyés au point d'infection : l'équipe + les bonus de Horde.
+  get hordeTypes() {
+    const list = this.loadout.slice();
+    for (let i = 0; i < Save.level("horde"); i++) {
+      list.push(this.loadout[i % this.loadout.length]);
+    }
+    return list;
+  }
+
   reset() {
     this.humans = [];
     this.zombies = [];
@@ -56,30 +48,28 @@ export class Game {
     this.particles = [];
     this.popups = [];
 
-    this.timeLeft = this.region ? this.region.time : CONFIG.level.timeLimit;
-    this.goal = this.region ? this.region.goal : CONFIG.level.goal;
+    this.timeLeft = this.country ? this.country.time : CONFIG.level.timeLimit;
+    this.goal = this.country ? this.country.goal : CONFIG.level.goal;
     this.elapsed = 0;
     this.infected = 0;
     this.runAdn = 0;
     this.score = 0;
-    this.spawnsLeft = this.maxSpawns;
     this.infectsLeft = 1;
     this.infectionArmed = false;
     this.combo = 0;
     this.comboTimer = 0;
-    this.selectedIndex = 0;
 
     this.decals = document.createElement("canvas");
     this.decals.width = WORLD.w;
     this.decals.height = WORLD.h;
 
-    this.spawnPopulation(this.region ? this.region.pop : CONFIG.level.population);
+    this.spawnPopulation(this.country ? this.country.pop : CONFIG.level.population);
     this.totalHumans = this.humans.length;
     this.goalCount = Math.max(1, Math.ceil(this.totalHumans * this.goal));
   }
 
-  start(region, loadout, tutorial = false) {
-    this.region = region;
+  start(country, loadout, tutorial = false) {
+    this.country = country;
     if (loadout && loadout.length) this.loadout = loadout;
     this.tutorial = tutorial;
     this.reset();
@@ -109,7 +99,7 @@ export class Game {
     }
 
     let guard = 0;
-    while (this.humans.length < count && guard < 4000) {
+    while (this.humans.length < count && guard < 5000) {
       guard++;
       const x = rand(30, WORLD.w - 30);
       const y = rand(30, WORLD.h - 30);
@@ -143,23 +133,7 @@ export class Game {
     return moved;
   }
 
-  // ---------- Actions du joueur ----------
-
-  canSpawnAt(x, y, type) {
-    return this.spawnsLeft > 0 && !!type && this.canStand(x, y, type.r + 4);
-  }
-
-  trySpawnZombie(x, y) {
-    if (this.state !== "playing") return false;
-    const type = this.selectedType;
-    if (!this.canSpawnAt(x, y, type)) return false;
-
-    this.spawnsLeft--;
-    this.zombies.push(new Zombie(x, y, type));
-    this.burst(x, y - 12, "#9bea7d", 14, 130);
-    this.popups.push({ x, y: y - 52, text: type.name.toUpperCase(), color: "#a6f283", life: 0.9, max: 0.9 });
-    return true;
-  }
+  // ---------- Le pouvoir d'infection ----------
 
   toggleInfection() {
     if (this.state !== "playing" || this.infectsLeft <= 0) return false;
@@ -167,34 +141,56 @@ export class Game {
     return this.infectionArmed;
   }
 
-  // Pouvoir d'infection : contamine d'un coup tous les humains de la zone.
+  findSpot(x, y, r, index) {
+    if (this.canStand(x, y, r)) return { x, y };
+    const angle = (index * 2.399) % (Math.PI * 2);
+    for (let d = 18; d < 120; d += 14) {
+      for (const a of [angle, angle + Math.PI / 2, angle - Math.PI / 2, angle + Math.PI]) {
+        const px = x + Math.cos(a) * d;
+        const py = y + Math.sin(a) * d;
+        if (this.canStand(px, py, r)) return { x: px, y: py };
+      }
+    }
+    return { x, y };
+  }
+
+  // Contamine d'un coup tous les humains de la zone. Une seule fois par niveau.
   useInfection(x, y) {
-    if (this.state !== "playing" || this.infectsLeft <= 0) return 0;
-    this.infectsLeft--;
+    if (this.state !== "playing" || this.infectsLeft <= 0) return -1;
+    if (!this.canStand(x, y, 14)) return -1;
+
+    this.infectsLeft = 0;
     this.infectionArmed = false;
 
-    const type = this.selectedType;
+    let converted = 0;
     const r2 = this.infectRadius ** 2;
-    let count = 0;
     for (const h of this.humans.slice()) {
       if (h.dead || h.state === "bitten") continue;
       const dx = h.x - x;
       const dy = h.y - y;
       if (dx * dx + dy * dy > r2) continue;
-      this.infect(h, type);
-      count++;
+      this.infect(h, this.loadout[converted % this.loadout.length]);
+      converted++;
     }
 
-    this.burst(x, y, "#c8ff9a", 26, 210);
+    // La horde débarque sur le point d'infection.
+    let index = 0;
+    for (const type of this.hordeTypes) {
+      const spot = this.findSpot(x + rand(-6, 6), y + rand(-6, 6), type.r + 2, index);
+      this.zombies.push(new Zombie(spot.x, spot.y, type));
+      index++;
+    }
+
+    this.burst(x, y, "#c8ff9a", 30, 230);
     this.popups.push({
       x,
       y: y - 60,
-      text: count ? `INFECTION ×${count}` : "ZONE VIDE",
-      color: count ? "#c8ff9a" : "#ff9a9a",
-      life: 1.4,
-      max: 1.4,
+      text: converted ? `INFECTION ×${converted}` : "ZONE VIDE",
+      color: converted ? "#c8ff9a" : "#ff9a9a",
+      life: 1.5,
+      max: 1.5,
     });
-    return count;
+    return converted;
   }
 
   infect(human, type) {
@@ -213,8 +209,11 @@ export class Game {
     this.score += Math.round(10 * mult);
 
     this.bloodSplat(human.x, human.y);
-    this.burst(human.x, human.y - 14, "#b3202c", 12, 110);
-    this.popups.push({ x: human.x, y: human.y - 52, text: "+" + gain, color: "#ffd166", life: 0.9, max: 0.9 });
+    this.burst(human.x, human.y - 14, "#b3202c", 10, 100);
+
+    if (this.combo > 1) {
+      this.popups.push({ x: human.x, y: human.y - 56, text: "+" + gain, color: "#ffd166", life: 0.8, max: 0.8 });
+    }
   }
 
   // ---------- Mise à jour ----------
@@ -329,31 +328,17 @@ export class Game {
     }
     ctx.globalAlpha = 1;
 
-    if (this.state === "playing" && this.hover) {
+    // Curseur d'infection
+    if (this.state === "playing" && this.hover && this.infectionArmed) {
       const { x, y } = this.hover;
-
-      if (this.infectionArmed) {
-        // Aperçu du pouvoir d'infection
-        ctx.fillStyle = "rgba(200, 255, 154, 0.12)";
-        ctx.beginPath();
-        ctx.arc(x, y, this.infectRadius, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = "rgba(200, 255, 154, 0.9)";
-        ctx.lineWidth = 2.5;
-        ctx.setLineDash([7, 6]);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        return;
-      }
-
-      const type = this.selectedType;
-      if (!type) return;
-      const ok = this.canSpawnAt(x, y, type);
-      ctx.strokeStyle = ok ? "rgba(155,234,125,0.9)" : "rgba(224,82,82,0.9)";
-      ctx.lineWidth = 2;
-      ctx.setLineDash([5, 5]);
+      const ok = this.canStand(x, y, 14);
+      ctx.fillStyle = ok ? "rgba(200, 255, 154, 0.12)" : "rgba(224, 82, 82, 0.12)";
       ctx.beginPath();
-      ctx.arc(x, y, 14 * type.scale, 0, Math.PI * 2);
+      ctx.arc(x, y, this.infectRadius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = ok ? "rgba(200, 255, 154, 0.9)" : "rgba(224, 82, 82, 0.9)";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([7, 6]);
       ctx.stroke();
       ctx.setLineDash([]);
     }

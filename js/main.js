@@ -1,9 +1,18 @@
-// Point d'entrée : écrans (titre, carte du monde, niveau, labo), boucle et entrées.
+// Point d'entrée : écrans (titre, monde, continent, niveau, labo), boucle et entrées.
 
 import { WORLD, ZOMBIE_TYPES, UPGRADES } from "./config.js";
 import { Game } from "./game.js";
 import { Save } from "./save.js";
-import { REGIONS, drawWorld, regionAt, nextOpenRegion, isOpen } from "./worldmap.js";
+import {
+  CONTINENTS,
+  TOTAL_COUNTRIES,
+  drawWorld,
+  drawContinent,
+  hitContinent,
+  hitCountry,
+  isContinentOpen,
+  isCountryOpen,
+} from "./worldmap.js";
 import { formatTime } from "./utils.js";
 import { initUpdater } from "./updater.js";
 
@@ -19,25 +28,29 @@ const els = {
   humans: document.getElementById("hud-humans"),
   infected: document.getElementById("hud-infected"),
   adn: document.getElementById("hud-adn"),
-  spawns: document.getElementById("hud-spawns"),
+  zombies: document.getElementById("hud-zombies"),
   infectBtn: document.getElementById("btn-infect"),
   infectCount: document.getElementById("infect-count"),
   pause: document.getElementById("btn-pause"),
-  bar: document.getElementById("zombie-bar"),
+  team: document.getElementById("team"),
   combo: document.getElementById("combo"),
   hint: document.getElementById("hint"),
   overlay: document.getElementById("overlay"),
   mapDna: document.getElementById("map-dna"),
   mapProgress: document.getElementById("map-progress"),
+  mapTitle: document.getElementById("map-title"),
   regionCard: document.getElementById("region-card"),
   btnLab: document.getElementById("btn-lab"),
   btnMenu: document.getElementById("btn-menu"),
+  btnBack: document.getElementById("btn-back"),
 };
 
 let screen = "title";
-let selectedRegion = null;
-let hoverRegion = null;
-let lastRegion = null;
+let openContinent = null;
+let selectedCountry = null;
+let hoverContinent = null;
+let hoverCountry = null;
+let lastCountry = null;
 let lastResult = null;
 let labBack = null;
 
@@ -60,79 +73,84 @@ function hideOverlay() {
 function showTitle() {
   setScreen("title");
   game.state = "menu";
-  game.infectionArmed = false;
-  selectedRegion = null;
+  openContinent = null;
+  selectedCountry = null;
   showOverlay(titleCard(), "title-open");
 }
 
 function showMap() {
   setScreen("map");
   game.state = "menu";
-  selectedRegion = null;
+  openContinent = null;
+  selectedCountry = null;
+  hoverCountry = null;
+  hideOverlay();
+  refreshMapUi();
+}
+
+function showContinent(continent) {
+  if (!continent) return showMap();
+  setScreen("continent");
+  game.state = "menu";
+  openContinent = continent;
+  selectedCountry = null;
+  hoverContinent = null;
   hideOverlay();
   refreshMapUi();
 }
 
 function refreshMapUi() {
   els.mapDna.textContent = Save.coins;
-  els.mapProgress.textContent = `${Save.data.cleared.length} / ${REGIONS.length}`;
-  renderRegionCard();
+  els.mapProgress.textContent = `${Save.data.cleared.length} / ${TOTAL_COUNTRIES}`;
+  els.mapTitle.textContent = openContinent ? openContinent.name.toUpperCase() : "CARTE DU MONDE";
+  els.btnBack.hidden = !openContinent;
+  renderCountryCard();
 }
 
-function renderRegionCard() {
-  if (!selectedRegion) {
+function renderCountryCard() {
+  if (!selectedCountry || !openContinent) {
     els.regionCard.hidden = true;
     return;
   }
 
-  const region = selectedRegion;
-  const cleared = Save.isCleared(region.id);
-  const open = isOpen(region, Save.data.cleared);
-  els.regionCard.hidden = false;
+  const country = selectedCountry;
+  const done = Save.isCleared(country.id);
+  const open = isCountryOpen(openContinent, country, Save.data.cleared);
+  const team = Save.equippedTypes().map((t) => t.name).join(", ") || "équipe vide";
 
-  let action = "";
-  if (cleared) {
-    action = `<button class="btn primary small" data-region-id="${region.id}">REJOUER</button>`;
+  let action;
+  if (done) {
+    action = `<button class="btn primary small" data-country-id="${country.id}">REJOUER</button>`;
   } else if (open) {
-    action = `<button class="btn primary small" data-region-id="${region.id}">INFECTER</button>`;
+    action = `<button class="btn primary small" data-country-id="${country.id}">INFECTER</button>`;
   } else {
-    const next = nextOpenRegion(Save.data.cleared);
-    action = `<span class="rc-lock">Verrouillée — infecte ${next ? next.name : "la zone précédente"} d'abord</span>`;
+    const index = openContinent.countries.indexOf(country);
+    const before = openContinent.countries[index - 1];
+    action = `<span class="rc-lock">Verrouillé — infecte ${before ? before.name : "le pays précédent"} d'abord</span>`;
   }
 
+  els.regionCard.hidden = false;
   els.regionCard.innerHTML = `
-    <div class="rc-head"><b>${region.name}</b><span>${region.country}</span></div>
-    <div class="rc-info">${region.pop} humains · objectif ${Math.round(region.goal * 100)} % · ${region.spawns + Save.level("reserve") * 2} zombies</div>
+    <div class="rc-head"><b>${country.name}</b><span>${country.city}</span></div>
+    <div class="rc-info">${country.pop} humains · objectif ${Math.round(country.goal * 100)} % · ${country.time} s</div>
+    <div class="rc-info">Équipe : ${team} · Récompense : ${country.reward} ADN</div>
     ${action}
   `;
 }
 
 // ---------- Niveau ----------
 
-function buildZombieBar() {
-  els.bar.innerHTML = "";
-  game.loadout.forEach((type, index) => {
-    const card = document.createElement("button");
-    card.type = "button";
-    card.className = "zcard";
-    card.dataset.index = String(index);
-    card.innerHTML = `<span class="zkey">${index + 1}</span><span class="zname">${type.name}</span>`;
-    els.bar.appendChild(card);
-  });
-}
-
-function startRegion(region) {
+function startCountry(country) {
   const types = Save.equippedTypes();
   if (!types.length) {
-    openLab(showMap);
+    openLab(() => showContinent(openContinent));
     return;
   }
 
-  lastRegion = region;
-  selectedRegion = null;
-  const tutorial = !!region.tutorial && !Save.data.tutorialDone;
-  game.start(region, types, tutorial);
-  buildZombieBar();
+  lastCountry = country;
+  const tutorial = !!country.tutorial && !Save.data.tutorialDone;
+  game.start(country, types, tutorial);
+  els.team.textContent = "ÉQUIPE · " + types.map((t) => t.name).join("  ·  ");
   setScreen("level");
   hideOverlay();
 }
@@ -145,15 +163,15 @@ function leaveLevel() {
 
 game.onEnd = (result) => {
   lastResult = result;
-  const region = game.region;
+  const country = game.country;
 
   let bonus = 0;
-  if (result === "won" && region) {
-    if (!Save.isCleared(region.id)) {
-      bonus = region.reward;
+  if (result === "won" && country) {
+    if (!Save.isCleared(country.id)) {
+      bonus = country.reward;
       Save.addCoins(bonus);
     }
-    Save.clearRegion(region.id);
+    Save.clearRegion(country.id);
     if (game.tutorial) {
       Save.data.tutorialDone = true;
       Save.persist();
@@ -171,42 +189,36 @@ function updateHud() {
   els.humans.textContent = game.humans.length;
   els.infected.textContent = `${pct} %`;
   els.adn.textContent = Save.coins;
-  els.spawns.textContent = `${game.spawnsLeft}/${game.maxSpawns}`;
+  els.zombies.textContent = game.zombies.length;
   els.pause.textContent = game.state === "paused" ? "▶" : "II";
 
-  els.infectCount.textContent = `×${game.infectsLeft}`;
+  els.infectCount.textContent = game.infectsLeft ? "×1" : "×0";
   els.infectBtn.disabled = game.infectsLeft <= 0;
   els.infectBtn.classList.toggle("armed", game.infectionArmed);
 
-  for (const card of els.bar.children) {
-    const index = Number(card.dataset.index);
-    card.classList.toggle("active", index === game.selectedIndex);
-    card.classList.toggle("empty", game.spawnsLeft <= 0);
+  // Consigne
+  let text = "";
+  if (game.state === "playing") {
+    if (game.infectsLeft > 0 && game.infectionArmed) {
+      text = "Tape une zone avec beaucoup d'humains.";
+    } else if (game.infectsLeft > 0) {
+      text = game.tutorial
+        ? "1. Tape INFECTION en haut à droite."
+        : "Tape INFECTION, puis une zone dense de la ville.";
+    } else if (game.infected < game.goalCount && game.zombies.length > 0) {
+      text = game.tutorial
+        ? `3. Les zombies contaminent les autres. Atteins ${Math.round(game.goal * 100)} % avant la fin.`
+        : `Atteins ${Math.round(game.goal * 100)} % avant la fin du temps.`;
+    }
   }
+  els.hint.hidden = !text;
+  if (text) els.hint.textContent = text;
 
   const showCombo = game.state === "playing" && game.combo > 1;
   els.combo.hidden = !showCombo;
   if (showCombo) {
     const mult = Math.min(3, 1 + 0.2 * (game.combo - 1));
     els.combo.textContent = `COMBO ×${mult.toFixed(1).replace(".", ",")}`;
-  }
-
-  // Tutoriel
-  if (game.tutorial && game.state === "playing") {
-    let text;
-    if (game.zombies.length === 0) {
-      text = "Choisis un zombie en bas, puis tape la ville pour le lâcher.";
-    } else if (game.infected === 0) {
-      text = "Attends : ton zombie mord un humain, et l'humain devient zombie.";
-    } else if (game.infectsLeft > 0) {
-      text = "Tape INFECTION, puis tape la ville : toute la zone est contaminée d'un coup.";
-    } else {
-      text = `Infecte ${Math.round(game.goal * 100)} % de la ville avant la fin du temps.`;
-    }
-    els.hint.hidden = false;
-    els.hint.textContent = text;
-  } else {
-    els.hint.hidden = true;
   }
 }
 
@@ -219,8 +231,8 @@ function titleCard() {
     <div class="card title">
       <p class="kicker">clone d'Infectonator 3</p>
       <h1>INFECTO <span>X</span></h1>
-      <p class="lead">Un virus. Une ville. Puis le monde entier.</p>
-      <p class="wallet">Zones infectées : <b>${zones} / ${REGIONS.length}</b> · ADN : <b>${Save.coins}</b></p>
+      <p class="lead">Un virus. Un continent. Puis le monde entier.</p>
+      <p class="wallet">Zones infectées : <b>${zones} / ${TOTAL_COUNTRIES}</b> · ADN : <b>${Save.coins}</b></p>
       <button class="btn primary" data-action="continue">${started ? "CONTINUER" : "NOUVELLE PARTIE"}</button>
       ${started ? `<button class="btn" data-action="new">NOUVELLE PARTIE</button>` : ""}
     </div>
@@ -243,15 +255,16 @@ function resultCard(result) {
   const won = result === "won";
   const pct = game.totalHumans ? Math.round((game.infected / game.totalHumans) * 100) : 0;
   const earned = game.runAdn + (game.rewardEarned || 0);
+  const country = game.country;
   return `
     <div class="card ${won ? "win" : "lose"}">
-      <p class="kicker">${game.region ? game.region.name : "zone"} · ${won ? "infectée" : "temps écoulé"}</p>
-      <h1>${won ? "ZONE INFECTÉE" : "ÉCHEC"}</h1>
+      <p class="kicker">${country ? country.name + " · " + country.city : "zone"} · ${won ? "infecté" : "temps écoulé"}</p>
+      <h1>${won ? "PAYS INFECTÉ" : "ÉCHEC"}</h1>
       <p class="lead">${pct} % d'infectés — objectif ${Math.round(game.goal * 100)} %.</p>
       <div class="stats">
         <div><span>Infectés</span><b>${game.infected} / ${game.totalHumans}</b></div>
         <div><span>ADN gagné</span><b>+${earned}</b></div>
-        <div><span>Bonus zone</span><b>${won ? "+" + (game.rewardEarned || 0) : "0"}</b></div>
+        <div><span>Bonus pays</span><b>${won ? "+" + (game.rewardEarned || 0) : "0"}</b></div>
       </div>
       <button class="btn primary" data-action="map">CARTE</button>
       <button class="btn" data-action="retry">REJOUER</button>
@@ -265,7 +278,7 @@ function pauseCard() {
     <div class="card">
       <p class="kicker">pause</p>
       <h1>PAUSE</h1>
-      <p class="lead">${game.spawnsLeft} zombie(s) restant(s) · ${game.infectsLeft} infection(s)</p>
+      <p class="lead">${game.infected} infecté(s) sur ${game.goalCount} · ${formatTime(game.timeLeft)} restant</p>
       <button class="btn primary" data-action="resume">REPRENDRE</button>
       <button class="btn" data-action="retry">RECOMMENCER</button>
       <button class="btn" data-action="lab">LABO</button>
@@ -334,6 +347,7 @@ function labCard() {
     <div class="card lab">
       <p class="kicker">laboratoire</p>
       <h1>LABO</h1>
+      <p class="wallet">La horde envoyée au point d'infection : ${Save.equippedTypes().length + Save.level("horde")} zombie(s).</p>
       <div class="lab-cols">
         <section>
           <h2>Équipe <span>4 slots</span></h2>
@@ -405,13 +419,6 @@ levelCanvas.addEventListener("pointerdown", (event) => {
   if (event.button !== 0 || screen !== "level") return;
   const p = toWorld(levelCanvas, event);
   if (game.infectionArmed) game.useInfection(p.x, p.y);
-  else game.trySpawnZombie(p.x, p.y);
-});
-
-els.bar.addEventListener("click", (event) => {
-  const card = event.target.closest("[data-index]");
-  if (!card) return;
-  game.select(Number(card.dataset.index));
 });
 
 els.infectBtn.addEventListener("click", () => {
@@ -421,30 +428,42 @@ els.infectBtn.addEventListener("click", () => {
 
 els.pause.addEventListener("click", togglePause);
 
+els.btnLab.addEventListener("click", () => openLab(() => showContinent(openContinent)));
+els.btnMenu.addEventListener("click", showTitle);
+els.btnBack.addEventListener("click", () => showMap());
+
 mapCanvas.addEventListener("pointermove", (event) => {
   const p = toWorld(mapCanvas, event);
-  hoverRegion = regionAt(p.x, p.y);
+  if (screen === "continent" && openContinent) hoverCountry = hitCountry(openContinent, p.x, p.y);
+  else if (screen === "map") hoverContinent = hitContinent(p.x, p.y);
 });
 
 mapCanvas.addEventListener("pointerleave", () => {
-  hoverRegion = null;
+  hoverContinent = null;
+  hoverCountry = null;
 });
 
 mapCanvas.addEventListener("pointerdown", (event) => {
-  if (screen !== "map") return;
   const p = toWorld(mapCanvas, event);
-  selectedRegion = regionAt(p.x, p.y);
-  renderRegionCard();
+  if (screen === "map") {
+    const continent = hitContinent(p.x, p.y);
+    if (continent && isContinentOpen(continent, Save.data.cleared)) showContinent(continent);
+  } else if (screen === "continent" && openContinent) {
+    const country = hitCountry(openContinent, p.x, p.y);
+    if (country) {
+      selectedCountry = country;
+      renderCountryCard();
+    }
+  }
 });
 
-els.btnLab.addEventListener("click", () => openLab(showMap));
-els.btnMenu.addEventListener("click", showTitle);
-
 els.regionCard.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-region-id]");
+  const button = event.target.closest("[data-country-id]");
   if (!button) return;
-  const region = REGIONS.find((r) => r.id === button.dataset.regionId);
-  if (region) startRegion(region);
+  const country = openContinent
+    ? openContinent.countries.find((c) => c.id === button.dataset.countryId)
+    : null;
+  if (country) startCountry(country);
 });
 
 els.overlay.addEventListener("click", (event) => {
@@ -495,10 +514,10 @@ els.overlay.addEventListener("click", (event) => {
       break;
     case "map":
       leaveLevel();
-      showMap();
+      showContinent(openContinent);
       break;
     case "retry":
-      if (lastRegion) startRegion(lastRegion);
+      if (lastCountry) startCountry(lastCountry);
       break;
     case "resume":
       togglePause();
@@ -509,7 +528,7 @@ els.overlay.addEventListener("click", (event) => {
           if (game.state === "paused") showOverlay(pauseCard());
           else if (lastResult) showOverlay(resultCard(lastResult));
         } else {
-          showMap();
+          showContinent(openContinent);
         }
       });
       break;
@@ -528,19 +547,18 @@ window.addEventListener("keydown", (event) => {
   } else if (event.key === "Escape") {
     if (screen === "level") {
       leaveLevel();
+      showContinent(openContinent);
+    } else if (screen === "continent") {
       showMap();
+    } else if (screen === "map") {
+      showTitle();
     }
   } else if (screen === "level") {
     if (event.key === "r" || event.key === "R") {
-      if (lastRegion) startRegion(lastRegion);
+      if (lastCountry) startCountry(lastCountry);
       return;
     }
-    if (event.key === "i" || event.key === "I") {
-      game.toggleInfection();
-      return;
-    }
-    const index = Number(event.key) - 1;
-    if (index >= 0 && index < game.loadout.length) game.select(index);
+    if (event.key === "i" || event.key === "I") game.toggleInfection();
   }
 });
 
@@ -556,8 +574,10 @@ function frame(now) {
     game.update(dt);
     game.draw(ctx);
     updateHud();
+  } else if (screen === "continent" && openContinent) {
+    drawContinent(mapCtx, openContinent, Save.data.cleared, hoverCountry ? hoverCountry.id : null, now / 1000);
   } else {
-    drawWorld(mapCtx, Save.data.cleared, hoverRegion, now / 1000);
+    drawWorld(mapCtx, Save.data.cleared, hoverContinent ? hoverContinent.id : null, now / 1000);
   }
 
   requestAnimationFrame(frame);
@@ -569,7 +589,7 @@ showTitle();
 // Mise à jour : ne fait rien dans un navigateur, agit seulement dans l'APK.
 initUpdater();
 
-// Pour déboguer depuis la console : game, Save, REGIONS.
+// Pour déboguer depuis la console : game, Save, CONTINENTS.
 window.game = game;
 window.save = Save;
-window.regions = REGIONS;
+window.continents = CONTINENTS;
