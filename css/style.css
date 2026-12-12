@@ -182,6 +182,11 @@ canvas {
   display: none;
 }
 
+/* Le bandeau pousse le HUD vers le bas pour ne pas le cacher. */
+#stage.has-update #hud {
+  top: clamp(46px, 4.8vw, 68px);
+}
+
 .update-banner b {
   color: var(--green-bright);
 }

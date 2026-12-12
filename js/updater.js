@@ -8,6 +8,13 @@ function el(id) {
   return document.getElementById(id);
 }
 
+function showBanner(show) {
+  const banner = el("update-banner");
+  const stage = el("stage");
+  if (banner) banner.hidden = !show;
+  if (stage) stage.classList.toggle("has-update", show);
+}
+
 function setStatus(text) {
   const status = el("update-status");
   if (status) status.textContent = text;
@@ -27,8 +34,7 @@ window.__infectoUpdateCheck = (result) => {
   const version = el("update-version");
   if (version) version.textContent = "V" + result.latest;
   setStatus(result.notes || "");
-  const banner = el("update-banner");
-  if (banner) banner.hidden = false;
+  showBanner(true);
 };
 
 // Appelé par le code Android pendant le téléchargement et l'installation.
@@ -61,7 +67,7 @@ function wire() {
   });
 
   later.addEventListener("click", () => {
-    banner.hidden = true;
+    showBanner(false);
   });
 }
 
